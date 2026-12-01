@@ -1,6 +1,9 @@
 local function set_cwd_title(opts)
   local cwd = opts.cwd or vim.fn.getcwd(0)
-  opts.title = "Files: " .. vim.fn.fnamemodify(cwd, ":~")
+  local title = opts.title or Snacks.picker.util.title(opts.source or "search")
+  local suffix = ": " .. vim.fn.fnamemodify(cwd, ":~")
+  -- Snacks can run a source config callback more than once during option resolution.
+  opts.title = vim.endswith(title, suffix) and title or title .. suffix
 end
 
 return {
