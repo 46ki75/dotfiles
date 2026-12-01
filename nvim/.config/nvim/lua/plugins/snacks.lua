@@ -1,3 +1,8 @@
+local function set_cwd_title(opts)
+  local cwd = opts.cwd or vim.fn.getcwd(0)
+  opts.title = "Files: " .. vim.fn.fnamemodify(cwd, ":~")
+end
+
 return {
   {
     "folke/snacks.nvim",
@@ -26,8 +31,8 @@ return {
         sources = {
           -- Stow deploys individual files as symlinks; rg otherwise skips them.
           explorer = { hidden = true, ignored = true, follow = true },
-          files = { hidden = true, ignored = false, follow = true },
-          grep = { hidden = true, ignored = false, follow = true },
+          files = { hidden = true, ignored = false, follow = true, config = set_cwd_title },
+          grep = { hidden = true, ignored = false, follow = true, config = set_cwd_title },
         },
       },
       dashboard = {
