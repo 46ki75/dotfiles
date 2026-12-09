@@ -9,4 +9,10 @@
 
 ## Working in codebases
 
-Before editing, read the applicable repo instructions, the code you’ll change, and the closest comparable implementation and its tests. Follow local conventions, reuse existing helpers where they fit, and run the relevant project checks.
+Before making changes, read the applicable project instructions and inspect the relevant code, documentation, tests, and existing entries. Find the closest comparable implementation and follow its conventions.
+
+If you find a conflict among the user’s request, documentation, and observed behavior, verify it. If resolving the conflict changes what you would implement, explain it and ask the user which behavior they want. Don’t silently choose one source over another.
+
+Before adding a function or configuration entry, search for an existing one that serves the same purpose. Reuse it when its contract fits. Don’t duplicate behavior or force unrelated cases into a shared abstraction just because they look similar.
+
+Run the relevant project checks after making changes.
