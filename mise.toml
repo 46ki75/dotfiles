@@ -1,0 +1,63 @@
+min_version = "2026.12.9"
+
+[settings.dotfiles]
+default_mode = "symlink"
+relative_symlinks = true
+windows_symlinks = true
+
+[dotfiles]
+# Git can check out the old Stow symlinks as plain text on Windows.
+"~/AGENTS.md" = "agents/AGENTS.md"
+"~/.claude/CLAUDE.md" = "agents/AGENTS.md"
+"~/.codex/AGENTS.md" = "agents/AGENTS.md"
+"~/.config/opencode/AGENTS.md" = "agents/AGENTS.md"
+"~/.pi/agent/AGENTS.md" = "agents/AGENTS.md"
+"~/.config/opencode/agents" = { source = "opencode/.config/opencode/agents", mode = "symlink-each", manifest = "git" }
+"~/.config/starship*.toml" = "starship/.config/starship*.toml"
+"~/.config/herdr-app/themes" = { source = "herdr-app/.config/herdr-app/themes", mode = "symlink-each", manifest = "git" }
+
+[dotfiles."~/.config/nvim"]
+source = "nvim/.config/nvim"
+mode = "symlink-each"
+manifest = "git"
+exclude = [".gitignore"]
+variants = [
+  { os = "windows", target = "{{ env.LOCALAPPDATA }}/nvim" },
+  { default = true },
+]
+
+[dotfiles."~/.config/neovide/config.toml"]
+source = "neovide/.config/neovide/config.toml"
+variants = [
+  { os = "windows", target = "{{ env.APPDATA }}/neovide/config.toml" },
+  { default = true },
+]
+
+[dotfiles."~/.config/herdr/config.toml"]
+source = "herdr/.config/herdr/config.toml"
+variants = [
+  { os = "windows", target = "{{ env.APPDATA }}/herdr/config.toml" },
+  { default = true },
+]
+
+[dotfiles."~/.config/ghostty"]
+source = "ghostty/.config/ghostty"
+mode = "symlink-each"
+manifest = "git"
+variants = [{ os = "macos" }, { os = "linux" }]
+
+[dotfiles."~/.local/bin"]
+source = "local/.local/bin"
+mode = "symlink-each"
+manifest = "git"
+variants = [{ os = "macos" }, { os = "linux" }]
+
+[dotfiles."~/.termux/colors.properties"]
+source = "termux/.termux/colors.properties"
+variants = [{ os = "unix", profile = "termux" }]
+
+[tasks]
+fmt = "mise fmt"
+fmt-check = "mise fmt --check"
+lint = "mise -E termux dot apply --dry-run"
+check = { depends = ["fmt-check", "lint"] }

@@ -32,7 +32,7 @@ return {
       },
       picker = {
         sources = {
-          -- Stow deploys individual files as symlinks; rg otherwise skips them.
+          -- Follow individual dotfile symlinks, which rg skips by default.
           explorer = { hidden = true, ignored = true, follow = true },
           files = { hidden = true, ignored = false, follow = true, config = set_cwd_title },
           grep = { hidden = true, ignored = false, follow = true, config = set_cwd_title },

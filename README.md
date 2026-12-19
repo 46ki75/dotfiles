@@ -1,48 +1,45 @@
 # dotfiles
 
-Personal configuration files managed with [GNU Stow](https://www.gnu.org/software/stow/).
+Personal configuration files for macOS, Linux, WSL, and native Windows, deployed with [mise](https://mise.jdx.dev/dotfiles.html). Before making changes, read [Contributing](#contributing).
 
 ## Setup
 
-### 1. Install GNU Stow
+Install Git and [mise](https://mise.jdx.dev/installing-mise.html) at or above the minimum version in [`mise.toml`](mise.toml). On native Windows, enable [Developer Mode](https://mise.jdx.dev/dotfiles/managed.html#windows) so mise can create file symlinks without an elevated shell. For WSL, use the Linux tools inside WSL.
 
-```bash
-# Debian / Ubuntu / WSL
-sudo apt install stow
+From the repository root, review `mise.toml`, trust it, and preview the changes. The same commands work in PowerShell and Unix shells:
 
-# Termux
-pkg install stow
+```sh
+mise trust
+mise dot apply --dry-run --verbose
 ```
 
-### 2. Repository structure
+Back up and reconcile conflicting files or unrelated links before applying. Avoid `--force`.
 
-Each top-level directory is a "package". Its contents are mirrored into `$HOME` when stowed.
-
-```tree
-dotfiles/
-├── starship/
-│   └── .config/
-│       ├── starship.toml      # → ~/.config/starship.toml
-│       ├── starship-minimal.toml
-│       ├── starship-minimal-dir.toml
-│       └── starship-minimal-dir-git.toml
-└── ...
+```sh
+mise dot apply
+mise dot status --missing
 ```
 
-### 3. Deploy (create symlinks)
+Mise links individual files, so editing a linked file changes the checkout, but newly generated files stay outside it. Keep the checkout in place. To update, run `git pull --ff-only` and repeat the preview and apply steps. Mise does not pull the repository for you.
 
-Use `./deploy.sh` from the repository root to deploy the dotfiles:
+### Migrating from GNU Stow
 
-```bash
-cd ~/dotfiles
-./deploy.sh
-```
+No need to unstow first. Mise recognizes links to the same sources. Check the verbose preview for stale links that mise would remove inside managed directories. The old `deploy.sh` is retired. Existing links under `~/tests/` from `nvim/tests/` are no longer managed, and the [Termux theme](#termux-theme) is opt-in.
 
-The script pulls the latest repository changes and applies all packages with `stow --no-folding`. Linking individual files instead of entire directories keeps newly generated application files out of this repository.
+### Platform differences
 
-### 4. Starship prompts and Claude Code
+| Application               | macOS, Linux, WSL                   | Native Windows        |
+| ------------------------- | ----------------------------------- | --------------------- |
+| Neovim                    | `~/.config/nvim`                    | `%LOCALAPPDATA%\nvim` |
+| Neovide                   | `~/.config/neovide`                 | `%APPDATA%\neovide`   |
+| Herdr TUI                 | `~/.config/herdr`                   | `%APPDATA%\herdr`     |
+| Ghostty and shell scripts | `~/.config/ghostty`, `~/.local/bin` | Not deployed          |
 
-#### Shell prompts
+Starship, Herdr desktop themes, and agent instructions use the same home-relative paths on both platforms. Mise links Claude Code, Codex, OpenCode, and Pi directly to [`agents/AGENTS.md`](agents/AGENTS.md), even when Git checks out repository symlinks as text on Windows.
+
+## Starship prompts and Claude Code
+
+### Shell prompts
 
 `~/.config/starship.toml` keeps the full default prompt. Three standalone configurations provide smaller prompts with the same module styling:
 
@@ -52,7 +49,7 @@ The script pulls the latest repository changes and applies all packages with `st
 | `~/.config/starship-minimal-dir.toml`     | Directory, character             |
 | `~/.config/starship-minimal-dir-git.toml` | Directory, Git branch, character |
 
-Run `stow --no-folding starship` from the repository root to link these files without pulling Git changes. Select a configuration using Starship's documented [`STARSHIP_CONFIG`](https://starship.rs/config/#config-file-location) environment variable. For example, in `~/.zshrc`:
+Setup links all four files. To link just the default prompt, run `mise dot apply ~/.config/starship.toml`. Select a configuration using Starship's documented [`STARSHIP_CONFIG`](https://starship.rs/config/#config-file-location) environment variable. For example, in `~/.zshrc`:
 
 ```zsh
 export STARSHIP_CONFIG="$HOME/.config/starship-minimal-dir-git.toml"
@@ -61,9 +58,9 @@ eval "$(starship init zsh)"
 
 Changing the exported variable also switches configurations in an existing shell; no reinitialization is needed. Run `unset STARSHIP_CONFIG` to restore the default configuration. Each standalone file owns its module settings; edits to `starship.toml` do not update the other files.
 
-#### Claude Code status line
+### Claude Code status line
 
-The `claude-code` profile in `starship.toml` renders Claude Code's status line, but Claude Code won't use it until it's told to. After deploying, merge the following into `~/.claude/settings.json` while preserving any existing settings. The command pins the status line to `starship.toml` so it is unaffected by your shell's `STARSHIP_CONFIG` selection:
+For a POSIX shell, merge the following into `~/.claude/settings.json` after deployment, preserving any existing settings. The command pins the status line to `starship.toml` so it is unaffected by your shell's `STARSHIP_CONFIG` selection:
 
 ```json
 {
@@ -76,26 +73,18 @@ The `claude-code` profile in `starship.toml` renders Claude Code's status line, 
 
 Restart Claude Code to enable the status line. If Claude Code cannot find `starship`, replace `starship` in the command with the absolute path reported by `command -v starship`.
 
-### 5. Neovim / LazyVim
+## Neovim / LazyVim
 
-The complete Neovim configuration lives in `nvim/.config/nvim/`. LazyVim and its plugins are installed by `lazy.nvim` when Neovim starts.
-
-```bash
-# From the dotfiles repository
-./deploy.sh
-nvim
-```
-
-If `~/.config/nvim` already contains regular configuration files, back them up and reconcile them with the package before deploying.
+The configuration lives in `nvim/.config/nvim/`. After deployment, run `nvim` to let `lazy.nvim` install LazyVim and its plugins.
 
 - Edit options, keymaps, and autocommands in `lua/config/` and plugin overrides in `lua/plugins/`.
 - Keep `lazyvim.json` (enabled extras) and `lazy-lock.json` (plugin versions) in version control. Review their changes after using `:LazyExtras` or updating plugins with `:Lazy update`; use `:Lazy restore` to restore the versions in the lockfile.
-- Create new configuration files in `nvim/.config/nvim/`, then rerun `./deploy.sh` to link them. Existing symlinked files can be edited through `~/.config/nvim/`.
+- Create new files in `nvim/.config/nvim/`, stage them with `git add`, then run `mise dot apply`. Mise links only files in the Git index and skips `.gitignore`.
 - Plugin installations, caches, and editor state live outside this repository.
 
-### 6. Pi themes
+## Pi themes
 
-Pi themes are provided by [`@ikuma.cloud/pix-theme-elmethis`](https://github.com/46ki75/pix/tree/main/packages/pix-theme-elmethis), not managed by Stow:
+Install Pi themes separately from [`@ikuma.cloud/pix-theme-elmethis`](https://github.com/46ki75/pix/tree/main/packages/pix-theme-elmethis):
 
 ```bash
 pi install npm:@ikuma.cloud/pix-theme-elmethis
@@ -107,29 +96,27 @@ When migrating an existing deployment, remove the obsolete `ikuma-dark.json` and
 
 Match the terminal's background to the selected variant; Pi themes do not set the terminal-wide background, font, or opacity.
 
-### 7. Termux theme
+## Termux theme
 
 `termux/.termux/colors.properties` adapts **Ikuma Dark** from `~/org/46ki75/elmethis/packages/ikuma-theme/scripts/colors.ts` and the terminal mappings in `helper.ts`. It is a standalone snapshot, not automatically synchronized with Elmethis. Its background, foreground, cursor, and 16 ANSI colors match the Ghostty Ikuma Dark theme in this repository.
 
-From the repository root, deploy only the Termux package without pulling Git changes:
+From the trusted repository, select the `termux` profile and target only the palette. This leaves `~/.termux/font.ttf` and other Termux settings untouched.
 
-```bash
-stow --no-folding termux
+```sh
+mise -E termux dot apply ~/.termux/colors.properties
 termux-reload-settings
 ```
 
-If `~/.termux/colors.properties` already exists as a regular file or an unrelated symlink, back it up and move it out of the way before stowing. The package leaves `~/.termux/font.ttf` and other Termux settings untouched.
-
 Termux loads the palette from [`~/.termux/colors.properties`](https://wiki.termux.com/wiki/Termux:Styling). After editing the symlinked file, run `termux-reload-settings` again. Indexed colors 16–255 and explicit true-color output are unchanged; application themes may need separate configuration.
 
-### 8. Herdr desktop themes
+## Herdr desktop themes
 
 `herdr-app/.config/herdr-app/themes/` contains `ikuma-dark.json` and `ikuma-light.json`, standalone snapshots of the Ghostty **Ikuma Dark** and **Ikuma Light** themes in this repository. Their background, foreground, cursor, selection background, and 16 ANSI colors match the Ghostty variants. The UI accent, including the focused pane outline in the main layout, uses each variant's primary color (the Ghostty cursor color). Herdr derives the remaining app UI colors from the palette; its documented theme format has no separate fields for Ghostty's cursor text and selection foreground colors.
 
-From the repository root, deploy only the desktop themes without pulling Git changes:
+To deploy only the desktop themes, run `mise dot apply ~/.config/herdr-app/themes`. Select `ikuma-dark` or `ikuma-light` in Herdr's Settings theme picker. This leaves Herdr's settings, layouts, mods, and runtime data untouched. The `herdr/` directory configures the separate Herdr TUI.
 
-```bash
-stow --no-folding herdr-app
-```
+## Contributing
 
-Select `ikuma-dark` or `ikuma-light` in Herdr's Settings theme picker. If a destination theme file already exists as a regular file or an unrelated symlink, back it up and move it out of the way before stowing. This package leaves Herdr's settings, layouts, mods, and runtime data untouched. The `herdr/` package configures the separate Herdr TUI.
+Keep deployment rules in `mise.toml`. Use [target variants](https://mise.jdx.dev/dotfiles/managed.html#platform-specific-destinations) rather than duplicating files when only the destination differs. Stage new files in directories with `manifest = "git"` before checking the deployment plan.
+
+Run `mise run --silent fmt` to format `mise.toml` and `mise run --silent check` to check formatting and preview deployment without writing dotfiles. The preview includes the Termux profile on Unix. For Neovim changes, run the relevant headless tests using the commands at the top of `nvim/tests/*.lua`.
