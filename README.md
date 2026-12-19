@@ -4,9 +4,44 @@ Personal configuration files for macOS, Linux, WSL, and native Windows, deployed
 
 ## Setup
 
-Install Git and [mise](https://mise.jdx.dev/installing-mise.html) at or above the minimum version in [`mise.toml`](mise.toml). On native Windows, enable [Developer Mode](https://mise.jdx.dev/dotfiles/managed.html#windows) so mise can create file symlinks without an elevated shell. For WSL, use the Linux tools inside WSL.
+Install Git, then [install mise](https://mise.jdx.dev/installing-mise.html) if needed. On native Windows, enable [Developer Mode](https://mise.jdx.dev/dotfiles/managed.html#windows) so mise can create symlinks without elevation.
 
-From the repository root, review `mise.toml`, trust it, and preview the changes. The same commands work in PowerShell and Unix shells:
+**macOS, Linux, or WSL** (run inside WSL if using it):
+
+```sh
+curl -fsSL https://mise.run | sh
+export PATH="$HOME/.local/bin:$PATH"
+```
+
+**Native Windows (PowerShell):**
+
+```powershell
+irm https://mise.run/powershell | iex
+```
+
+Check that `mise --version` meets the minimum in [`mise.toml`](mise.toml). If you already cloned the repository, skip to [Deploy from an existing checkout](#deploy-from-an-existing-checkout).
+
+### Bootstrap a clean host
+
+Review `mise.toml` first. [`mise bootstrap`](https://mise.jdx.dev/bootstrap/from-repository.html) trusts the repository for this run, clones it into `~/dotfiles`, and links your platform's dotfiles without installing applications. Run the same command in PowerShell or a Unix shell:
+
+```sh
+mise bootstrap --from https://github.com/46ki75/dotfiles.git --from-dir "$HOME/dotfiles" --only dotfiles
+```
+
+Trust the checkout for subsequent commands and verify the deployment:
+
+```sh
+cd "$HOME/dotfiles"
+mise trust
+mise dot status --missing
+```
+
+To update later, rerun the bootstrap command with `--update` to fast-forward the checkout before applying the dotfiles.
+
+### Deploy from an existing checkout
+
+From the repository root, review `mise.toml`, trust it, and preview the changes:
 
 ```sh
 mise trust
@@ -20,7 +55,9 @@ mise dot apply
 mise dot status --missing
 ```
 
-Mise links individual files, so editing a linked file changes the checkout, but newly generated files stay outside it. Keep the checkout in place. To update, run `git pull --ff-only` and repeat the preview and apply steps. Mise does not pull the repository for you.
+To update manually, run `git pull --ff-only` and repeat the preview and apply steps. `mise dot apply` only uses local files.
+
+Keep the checkout in place. Mise links individual files, so editing a linked file changes the checkout, but newly generated files stay outside it.
 
 ### Migrating from GNU Stow
 
