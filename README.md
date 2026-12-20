@@ -156,4 +156,6 @@ To deploy only the desktop themes, run `mise dot apply ~/.config/herdr-app/theme
 
 Keep deployment rules in `mise.toml`. Use [target variants](https://mise.jdx.dev/dotfiles/managed.html#platform-specific-destinations) rather than duplicating files when only the destination differs. Stage new files in directories with `manifest = "git"` before checking the deployment plan.
 
-Run `mise run --silent fmt` to format `mise.toml` and `mise run --silent check` to check formatting and preview deployment without writing dotfiles. The preview includes the Termux profile on Unix. For Neovim changes, run the relevant headless tests using the commands at the top of `nvim/tests/*.lua`.
+Run `mise run --silent fmt` to format `mise.toml` and `mise run --silent check` to check formatting, lint GitHub Actions, and preview deployment without writing dotfiles. The preview includes the Termux profile on Unix. For Neovim changes, run the relevant headless tests using the commands at the top of `nvim/tests/*.lua`.
+
+The [bootstrap workflow](.github/workflows/bootstrap.yml) runs these mise checks on Linux, macOS, and Windows, then bootstraps the commit under test twice in a temporary home to verify link destinations and repeatability.

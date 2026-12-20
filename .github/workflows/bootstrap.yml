@@ -1,0 +1,83 @@
+name: Bootstrap
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  bootstrap:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@v5.6.2
+        with:
+          version: '2026.12.9'
+          install_args: --include-task-tools
+          cache: false
+      - run: mise run check
+
+      - name: Bootstrap twice in a clean home and verify the links
+        shell: pwsh
+        working-directory: ${{ runner.temp }}
+        run: |
+          $PSNativeCommandUseErrorActionPreference = $true
+          $root = Join-Path $env:RUNNER_TEMP 'dotfiles-home'
+          New-Item -ItemType Directory -Path $root | Out-Null
+          $env:MISE_TILDE_HOME = $env:HOME = $env:USERPROFILE = $root
+          $env:LOCALAPPDATA = Join-Path $root 'AppData/Local'
+          $env:APPDATA = Join-Path $root 'AppData/Roaming'
+          $checkout = Join-Path $root 'dotfiles'
+
+          $localConfig = $IsWindows ? 'AppData/Local' : '.config'
+          $roamingConfig = $IsWindows ? 'AppData/Roaming' : '.config'
+          $links = @{
+            '.claude/CLAUDE.md' = 'agents/AGENTS.md'
+            '.config/starship.toml' = 'starship/.config/starship.toml'
+            "$localConfig/nvim/init.lua" = 'nvim/.config/nvim/init.lua'
+            "$roamingConfig/neovide/config.toml" = 'neovide/.config/neovide/config.toml'
+            "$roamingConfig/herdr/config.toml" = 'herdr/.config/herdr/config.toml'
+          }
+          $unixOnly = @{
+            '.config/ghostty/config.ghostty' = 'ghostty/.config/ghostty/config.ghostty'
+            '.local/bin/notify.sh' = 'local/.local/bin/notify.sh'
+          }
+          if (!$IsWindows) { $links += $unixOnly }
+
+          # Clone the commit under test. A file URI keeps the origin stable across Windows path conversions.
+          $origin = [Uri]::new($env:GITHUB_WORKSPACE).AbsoluteUri
+          $timestamps = @{}
+          foreach ($pass in 1, 2) {
+            mise bootstrap --from $origin --from-dir $checkout --only dotfiles --yes
+            if ($pass -eq 1) { mise -C $checkout trust }
+            mise -C $checkout dot status --missing
+
+            foreach ($path in $links.Keys) {
+              $link = Get-Item -Force -LiteralPath (Join-Path $root $path)
+              $source = Join-Path $checkout $links[$path]
+              if ($link.LinkType -ne 'SymbolicLink' -or $link.ResolvedTarget -ne $source) {
+                throw "Expected $path to link to $source"
+              }
+              if ($pass -eq 2 -and $timestamps[$path] -ne $link.LastWriteTimeUtc) {
+                throw "Second bootstrap rewrote $path"
+              }
+              $timestamps[$path] = $link.LastWriteTimeUtc
+            }
+          }
+          if ($IsWindows) {
+            foreach ($path in $unixOnly.Keys) {
+              if (Test-Path -LiteralPath (Join-Path $root $path)) {
+                throw "Unexpected Unix-only file on Windows: $path"
+              }
+            }
+          }

@@ -1,5 +1,8 @@
 min_version = "2026.12.9"
 
+[tool_config]
+locked = true
+
 [settings.dotfiles]
 default_mode = "symlink"
 relative_symlinks = true
@@ -60,4 +63,11 @@ variants = [{ os = "unix", profile = "termux" }]
 fmt = "mise fmt"
 fmt-check = "mise fmt --check"
 lint = "mise -E termux dot apply --dry-run"
-check = { depends = ["fmt-check", "lint"] }
+check = { depends = ["fmt-check", "lint", "lint:actions"] }
+
+[tasks."lint:actions"]
+tools = { jactionlint = "2.7.2", zizmor = "1.33.1" }
+run = [
+  "jactionlint --profile correctness --no-online --shellcheck= --pyflakes=",
+  "zizmor --offline .",
+]
